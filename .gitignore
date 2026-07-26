@@ -90,6 +90,10 @@ mono_crash.*
 *.unitypackage.meta
 *.app
 
+# YooAsset build outputs and editor cache
+/Bundles/
+/yoo/
+
 # Crashlytics generated file
 crashlytics-build.properties
 

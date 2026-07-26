@@ -1,0 +1,83 @@
+{
+    "FileVersion": 1,
+    "PackageName": "DefaultPackage",
+    "PackageVersion": "2026-07-26-1037",
+    "Entries": [
+        {
+            "BundleGuid": "01eaf4d47befb064ae5d178a9d835494",
+            "FileName": "01eaf4d47befb064ae5d178a9d835494.bundle"
+        },
+        {
+            "BundleGuid": "03d2643abeab9c15f9993060cf8fe886",
+            "FileName": "03d2643abeab9c15f9993060cf8fe886.bundle"
+        },
+        {
+            "BundleGuid": "11a3d449829f8abbc850f0abc9f1db30",
+            "FileName": "11a3d449829f8abbc850f0abc9f1db30.bundle"
+        },
+        {
+            "BundleGuid": "26a0d3eaa9e9ca87126de7f78456fdd5",
+            "FileName": "26a0d3eaa9e9ca87126de7f78456fdd5.bundle"
+        },
+        {
+            "BundleGuid": "26ed0ebbe018f4b2a31b23dae684da27",
+            "FileName": "26ed0ebbe018f4b2a31b23dae684da27.bundle"
+        },
+        {
+            "BundleGuid": "34e6234f2b0a2217da311880a19edf55",
+            "FileName": "34e6234f2b0a2217da311880a19edf55.bundle"
+        },
+        {
+            "BundleGuid": "59381929d7a42a410686cc6db7dc7a41",
+            "FileName": "59381929d7a42a410686cc6db7dc7a41.bundle"
+        },
+        {
+            "BundleGuid": "78901af361d65c07a5df535f6a37aba0",
+            "FileName": "78901af361d65c07a5df535f6a37aba0.bundle"
+        },
+        {
+            "BundleGuid": "a25209bfa3ef278746095b1d71d80ea0",
+            "FileName": "a25209bfa3ef278746095b1d71d80ea0.bundle"
+        },
+        {
+            "BundleGuid": "b9333f13d09278f4b01a71556c8f08c5",
+            "FileName": "b9333f13d09278f4b01a71556c8f08c5.bundle"
+        },
+        {
+            "BundleGuid": "bba353fa87766b98d774b1818ad6229d",
+            "FileName": "bba353fa87766b98d774b1818ad6229d.bundle"
+        },
+        {
+            "BundleGuid": "c1fae3abed774fdb8b2f7a868a2a804a",
+            "FileName": "c1fae3abed774fdb8b2f7a868a2a804a.bundle"
+        },
+        {
+            "BundleGuid": "cbc4fbb1b825fd24ba9df30b1e79f1f2",
+            "FileName": "cbc4fbb1b825fd24ba9df30b1e79f1f2.bundle"
+        },
+        {
+            "BundleGuid": "d2ce8e832c24405b2c6a49fbd7e5826f",
+            "FileName": "d2ce8e832c24405b2c6a49fbd7e5826f.bundle"
+        },
+        {
+            "BundleGuid": "deabc45175b0ff5324036643135caf0c",
+            "FileName": "deabc45175b0ff5324036643135caf0c.bundle"
+        },
+        {
+            "BundleGuid": "e3af0819c9d07c5630509d5abb5c59b0",
+            "FileName": "e3af0819c9d07c5630509d5abb5c59b0.bundle"
+        },
+        {
+            "BundleGuid": "f21bb2cfaa1ea1dbd4d293d3447bbbbf",
+            "FileName": "f21bb2cfaa1ea1dbd4d293d3447bbbbf.bundle"
+        },
+        {
+            "BundleGuid": "f94cd863d1c97a19d212fbe5631cce97",
+            "FileName": "f94cd863d1c97a19d212fbe5631cce97.bundle"
+        },
+        {
+            "BundleGuid": "fb9c34e307f6ff0e5898830bf05a5bd9",
+            "FileName": "fb9c34e307f6ff0e5898830bf05a5bd9.bundle"
+        }
+    ]
+}
