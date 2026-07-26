@@ -346,5 +346,14 @@ namespace BaseFramework.Module
                 IsCreationInProgress = false;
             }
         }
+        
+        #region 测试代码
+#if UNITY_EDITOR
+        internal static void ResetForTests()
+        {
+            ResetState();
+        }
+#endif
+        #endregion
     }
 }
