@@ -14,10 +14,10 @@ namespace BaseFramework.Module
         private const string ShutdownMessage = "The module repository has been shut down.";
         private const string ShutdownRequestedMessage = "The module repository is shutting down.";
 
-        private static readonly List<IModuleRegistration> _registrations = new(8);
-        private static readonly List<IModuleRegistration> _updateRegistrations = new(8);
-        private static readonly List<IModuleRegistration> _lateUpdateRegistrations = new(8);
-        private static readonly List<IModuleRegistration> _pendingActivations = new(8);
+        private static readonly List<IModuleSlot> _moduleSlots = new(8);
+        private static readonly List<IModuleSlot> _updateModuleSlots = new(8);
+        private static readonly List<IModuleSlot> _lateUpdateModuleSlots = new(8);
+        private static readonly List<IModuleSlot> _pendingModuleSlots = new(8);
 
         private static bool _isTicking;
         private static bool _shutdownRequested;
@@ -39,10 +39,8 @@ namespace BaseFramework.Module
 
             if (module == null)
                 throw new ArgumentNullException(nameof(module));
-            if (ModuleSlot<T>.Instance != null)
+            if (ModuleSlot<T>.Module != null)
                 throw new InvalidOperationException($"Module {typeof(T).FullName} is already registered.");
-            if (ModuleSlot<T>.IsCreationInProgress)
-                throw new InvalidOperationException($"Module {typeof(T).FullName} is currently being created.");
 
             RegisterCore(module);
         }
@@ -51,18 +49,17 @@ namespace BaseFramework.Module
         /// 获取指定类型的模块；尚未注册时通过公共无参构造函数创建并注册。
         /// </summary>
         /// <exception cref="InvalidOperationException">仓库正在关闭，或检测到模块循环创建。</exception>
-        public static T Get<T>() where T : class, IModule, new()
+        public static T GetOrCreate<T>() where T : class, IModule, new()
         {
             EnsureRunning();
 
-            var module = ModuleSlot<T>.Instance;
+            var module = ModuleSlot<T>.Module;
             if (module != null)
                 return module;
-
+            
             if (ModuleSlot<T>.IsCreationInProgress)
                 throw new InvalidOperationException($"Circular creation detected for module {typeof(T).FullName}.");
-
-            // 创建标记按具体 T 独立保存，可以检测 A -> B -> A 形式的循环创建。
+            
             ModuleSlot<T>.IsCreationInProgress = true;
             try
             {
@@ -81,7 +78,7 @@ namespace BaseFramework.Module
         /// </summary>
         public static bool TryGet<T>(out T module) where T : class, IModule, new()
         {
-            module = ModuleSlot<T>.Instance;
+            module = ModuleSlot<T>.Module;
             return module != null;
         }
 
@@ -145,62 +142,45 @@ namespace BaseFramework.Module
             ResetState();
         }
 
-        internal static void ResetForTests()
-        {
-            ResetState();
-        }
-
         private static void RegisterCore<T>(T module) where T : class, IModule, new()
         {
-            var registration = new ModuleRegistration<T>(module);
-            ModuleSlot<T>.Instance = module;
-
-            try
-            {
-                _registrations.Add(registration);
-                // 更新列表在遍历期间保持稳定，新模块统一在下一次 Update 开始时激活。
-                if (registration.UpdatableModule != null || registration.LateUpdatableModule != null)
-                    _pendingActivations.Add(registration);
-            }
-            catch
-            {
-                _pendingActivations.Remove(registration);
-                _registrations.Remove(registration);
-                ModuleSlot<T>.Instance = null;
-                throw;
-            }
+            var moduleSlot = ModuleSlot<T>.Create(module);
+            _moduleSlots.Add(moduleSlot);
+            // 更新列表在遍历期间保持稳定，新模块统一在下一次 Update 开始时激活。
+            if (moduleSlot.UpdatableModule != null || moduleSlot.LateUpdatableModule != null)
+                _pendingModuleSlots.Add(moduleSlot);
         }
 
         private static void ActivatePendingModules()
         {
-            if (_pendingActivations.Count == 0)
+            if (_pendingModuleSlots.Count == 0)
                 return;
 
-            foreach (var registration in _pendingActivations)
+            foreach (var registration in _pendingModuleSlots)
             {
                 // 接口视角已在注册时缓存，帧循环中无需重复进行类型判断和转换。
                 if (registration.UpdatableModule != null)
-                    _updateRegistrations.Add(registration);
+                    _updateModuleSlots.Add(registration);
                 if (registration.LateUpdatableModule != null)
-                    _lateUpdateRegistrations.Add(registration);
+                    _lateUpdateModuleSlots.Add(registration);
             }
 
-            _pendingActivations.Clear();
+            _pendingModuleSlots.Clear();
         }
 
         private static void ExecuteUpdates()
         {
-            for (var i = 0; i < _updateRegistrations.Count && !_shutdownRequested; i++)
+            for (var i = 0; i < _updateModuleSlots.Count && !_shutdownRequested; i++)
             {
-                var registration = _updateRegistrations[i];
+                var moduleSlot = _updateModuleSlots[i];
                 try
                 {
-                    registration.UpdatableModule.Update();
+                    moduleSlot.UpdatableModule.Update();
                 }
                 catch (Exception exception)
                 {
                     Debug.LogException(exception);
-                    UnscheduleFaultedModule(registration);
+                    UnscheduleFaultedModule(moduleSlot);
                     // Remove 会让后续元素左移，回退索引以免跳过下一个模块。
                     i--;
                 }
@@ -209,9 +189,9 @@ namespace BaseFramework.Module
 
         private static void ExecuteLateUpdates()
         {
-            for (var i = 0; i < _lateUpdateRegistrations.Count && !_shutdownRequested; i++)
+            for (var i = 0; i < _lateUpdateModuleSlots.Count && !_shutdownRequested; i++)
             {
-                var registration = _lateUpdateRegistrations[i];
+                var registration = _lateUpdateModuleSlots[i];
                 try
                 {
                     registration.LateUpdatableModule.LateUpdate();
@@ -226,12 +206,12 @@ namespace BaseFramework.Module
             }
         }
 
-        private static void UnscheduleFaultedModule(IModuleRegistration registration)
+        private static void UnscheduleFaultedModule(IModuleSlot moduleSlot)
         {
             // 只停止后续更新，实例仍保持注册，以便关闭时统一释放资源。
-            _updateRegistrations.Remove(registration);
-            _lateUpdateRegistrations.Remove(registration);
-            _pendingActivations.Remove(registration);
+            _updateModuleSlots.Remove(moduleSlot);
+            _lateUpdateModuleSlots.Remove(moduleSlot);
+            _pendingModuleSlots.Remove(moduleSlot);
         }
 
         private static void BeginTick()
@@ -280,11 +260,11 @@ namespace BaseFramework.Module
             try
             {
                 // 依赖通常按照注册顺序建立，逆序释放可以先销毁后注册的上层模块。
-                for (var i = _registrations.Count - 1; i >= 0; i--)
+                for (var i = _moduleSlots.Count - 1; i >= 0; i--)
                 {
                     try
                     {
-                        _registrations[i].Module.Dispose();
+                        _moduleSlots[i].DisposeModule();
                     }
                     catch (Exception exception)
                     {
@@ -295,13 +275,13 @@ namespace BaseFramework.Module
             finally
             {
                 // 即使某个 Dispose 抛出异常，也必须清空所有泛型槽位和调度集合。
-                for (var i = _registrations.Count - 1; i >= 0; i--)
-                    _registrations[i].Clear();
+                for (var i = _moduleSlots.Count - 1; i >= 0; i--)
+                    _moduleSlots[i].Clear();
 
-                _pendingActivations.Clear();
-                _updateRegistrations.Clear();
-                _lateUpdateRegistrations.Clear();
-                _registrations.Clear();
+                _pendingModuleSlots.Clear();
+                _updateModuleSlots.Clear();
+                _lateUpdateModuleSlots.Clear();
+                _moduleSlots.Clear();
             }
         }
 
@@ -312,46 +292,57 @@ namespace BaseFramework.Module
             if (_shutdownRequested)
                 throw new InvalidOperationException(ShutdownRequestedMessage);
         }
-
-        private interface IModuleRegistration
+        
+        private interface IModuleSlot
         {
-            IModule Module { get; }
             IUpdatableModule UpdatableModule { get; }
             ILateUpdatableModule LateUpdatableModule { get; }
+            void DisposeModule();
             void Clear();
         }
-
+        
         /// <summary>
-        /// 把不同具体类型的模块适配到统一集合，并保留 T 以便关闭时清空对应泛型槽位。
+        /// 静态字段快速访问
+        /// 非静态字段服务于更新
         /// </summary>
-        private sealed class ModuleRegistration<T> : IModuleRegistration
-            where T : class, IModule, new()
+        private sealed class ModuleSlot<T> : IModuleSlot where T : class, IModule, new()
         {
-            public ModuleRegistration(T module)
-            {
-                Module = module;
-                UpdatableModule = module as IUpdatableModule;
-                LateUpdatableModule = module as ILateUpdatableModule;
-            }
-
-            public IModule Module { get; }
+            private static ModuleSlot<T> _instance;
+            public static T Module => _instance?._module;
+            public static bool IsCreationInProgress { get; set; } // 循环创建检测
+            
             public IUpdatableModule UpdatableModule { get; }
             public ILateUpdatableModule LateUpdatableModule { get; }
 
+            private readonly T _module;
+            
+            private ModuleSlot(T module)
+            {
+                _module = module;
+                UpdatableModule = Module as IUpdatableModule;
+                LateUpdatableModule = module as ILateUpdatableModule;
+            }
+
+            public static ModuleSlot<T> Create(T module)
+            {
+                if (module == null)
+                    throw new ArgumentException($"{nameof(module)} is null!");
+                if (_instance != null)
+                    throw new InvalidOperationException($"Module {typeof(T).FullName} is already registered.");
+                _instance = new ModuleSlot<T>(module);
+                return _instance;
+            }
+
+            public void DisposeModule()
+            {
+                _module.Dispose();
+            }
+
             public void Clear()
             {
-                ModuleSlot<T>.Instance = null;
-                ModuleSlot<T>.IsCreationInProgress = false;
+                _instance = null;
+                IsCreationInProgress = false;
             }
-        }
-
-        /// <summary>
-        /// 每个封闭泛型类型都拥有独立静态字段，用于无字典查询模块并记录创建状态。
-        /// </summary>
-        private static class ModuleSlot<T> where T : class, IModule, new()
-        {
-            public static T Instance;
-            public static bool IsCreationInProgress;
         }
     }
 }

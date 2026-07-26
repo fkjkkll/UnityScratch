@@ -31,7 +31,7 @@ namespace BaseFramework.EventBus
         private static EventModule GetOrCreateInstance()
         {
             // 只有确实需要保存状态的操作才创建模块；普通 Fire 不会隐式创建。
-            return ModuleRepository.Get<EventModule>();
+            return ModuleRepository.GetOrCreate<EventModule>();
         }
 
         /// <summary>
