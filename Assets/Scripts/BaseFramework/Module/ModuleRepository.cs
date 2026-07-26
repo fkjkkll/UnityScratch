@@ -41,7 +41,9 @@ namespace BaseFramework.Module
                 throw new ArgumentNullException(nameof(module));
             if (ModuleSlot<T>.Module != null)
                 throw new InvalidOperationException($"Module {typeof(T).FullName} is already registered.");
-
+            if (ModuleSlot<T>.IsCreationInProgress)
+                throw new InvalidOperationException($"Module {typeof(T).FullName} is currently being created.");
+            
             RegisterCore(module);
         }
 
@@ -319,7 +321,7 @@ namespace BaseFramework.Module
             private ModuleSlot(T module)
             {
                 _module = module;
-                UpdatableModule = Module as IUpdatableModule;
+                UpdatableModule = module as IUpdatableModule;
                 LateUpdatableModule = module as ILateUpdatableModule;
             }
 

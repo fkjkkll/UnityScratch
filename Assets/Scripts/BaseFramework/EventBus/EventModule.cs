@@ -22,7 +22,7 @@ namespace BaseFramework.EventBus
     /// </summary>
     public sealed class EventModule : IModule, IUpdatableModule, ILateUpdatableModule
     {
-        private readonly Dictionary<Type, IEventChannel> _channels = new(8);
+        private readonly List<IEventBridge> _eventBridges = new(32);
         private readonly Queue<IDeferredEventDispatch> _updateDispatchQueue = new(8);
         private readonly Queue<IDeferredEventDispatch> _lateUpdateDispatchQueue = new(8);
 
@@ -43,8 +43,8 @@ namespace BaseFramework.EventBus
         {
             if (callback == null)
                 throw new ArgumentNullException(nameof(callback));
-
-            GetOrCreateInstance().GetOrCreateChannel<T>().Subscribe(callback);
+            var module = GetOrCreateInstance();
+            EventBridge<T>.GetOrCreate(module).Channel.Subscribe(callback);
         }
 
         /// <summary>
@@ -56,10 +56,8 @@ namespace BaseFramework.EventBus
                 return;
             if (callback == null)
                 throw new ArgumentNullException(nameof(callback));
-            if (!ModuleRepository.TryGet<EventModule>(out var module) || module._isDisposed)
-                return;
-            if (module.TryGetChannel<T>(out var channel))
-                channel.Unsubscribe(callback);
+            var bridge = EventBridge<T>.Current;
+            bridge?.Channel.Unsubscribe(callback);
         }
 
         /// <summary>
@@ -69,10 +67,8 @@ namespace BaseFramework.EventBus
         {
             if (ModuleRepository.HasShutdownStarted)
                 return;
-            if (!ModuleRepository.TryGet<EventModule>(out var module) || module._isDisposed)
-                return;
-            if (module.TryGetChannel<T>(out var channel))
-                channel.Fire(eventData);
+            var bridge = EventBridge<T>.Current;
+            bridge?.Channel.Fire(eventData);
         }
 
         /// <summary>
@@ -82,14 +78,13 @@ namespace BaseFramework.EventBus
         {
             if (ModuleRepository.HasShutdownStarted)
                 return;
-
+            
             GetOrCreateInstance().Enqueue(eventData, phase);
         }
 
         private void Enqueue<T>(T eventData, EventDispatchPhase phase) where T : IGameEvent
         {
             EnsureNotDisposed();
-
             Queue<IDeferredEventDispatch> queue;
             switch (phase)
             {
@@ -104,7 +99,7 @@ namespace BaseFramework.EventBus
             }
 
             // 入队时保存强类型频道，出队时无需再次查询字典或恢复泛型类型。
-            queue.Enqueue(new DeferredEventDispatch<T>(GetOrCreateChannel<T>(), eventData));
+            queue.Enqueue(new DeferredEventDispatch<T>(EventBridge<T>.GetOrCreate(this).Channel, eventData));
         }
 
         // 显式实现生命周期接口，避免业务代码直接驱动或释放 EventModule 实例。
@@ -119,13 +114,16 @@ namespace BaseFramework.EventBus
             EnsureNotDisposed();
             DispatchCurrentBatch(_lateUpdateDispatchQueue);
         }
-
-        void IDisposable.Dispose()
+        
+        private void DispatchCurrentBatch(Queue<IDeferredEventDispatch> queue)
         {
-            DisposeCore();
+            // 固定本阶段开始时的数量；回调向同一阶段新入队的事件留到下一帧。
+            var count = queue.Count;
+            for (var i = 0; i < count && !_isDisposed && queue.Count > 0; i++)
+                queue.Dequeue().Dispatch();
         }
-
-        private void DisposeCore()
+        
+        void IDisposable.Dispose()
         {
             if (_isDisposed)
                 return;
@@ -134,51 +132,58 @@ namespace BaseFramework.EventBus
             _updateDispatchQueue.Clear();
             _lateUpdateDispatchQueue.Clear();
 
-            // 频道由 EventModule 实例持有，释放模块即可一次性清除所有订阅关系。
-            foreach (var channel in _channels.Values)
-                channel.Clear();
-
-            _channels.Clear();
-        }
-
-        private EventChannel<T> GetOrCreateChannel<T>() where T : IGameEvent
-        {
-            EnsureNotDisposed();
-
-            // 字典维持频道的实例所有权，并允许 Dispose 枚举全部频道统一清理。
-            var eventType = typeof(T);
-            if (_channels.TryGetValue(eventType, out var channel))
-                return (EventChannel<T>)channel;
-
-            var createdChannel = new EventChannel<T>();
-            _channels.Add(eventType, createdChannel);
-            return createdChannel;
-        }
-
-        private bool TryGetChannel<T>(out EventChannel<T> channel) where T : IGameEvent
-        {
-            if (_channels.TryGetValue(typeof(T), out var registeredChannel))
-            {
-                channel = (EventChannel<T>)registeredChannel;
-                return true;
-            }
-
-            channel = null;
-            return false;
-        }
-
-        private void DispatchCurrentBatch(Queue<IDeferredEventDispatch> queue)
-        {
-            // 固定本阶段开始时的数量；回调向同一阶段新入队的事件留到下一帧。
-            var count = queue.Count;
-            for (var i = 0; i < count && !_isDisposed && queue.Count > 0; i++)
-                queue.Dequeue().Dispatch();
+            foreach (var eventBridge in _eventBridges)
+                eventBridge.Clear();
+            _eventBridges.Clear();
         }
 
         private void EnsureNotDisposed()
         {
             if (_isDisposed)
                 throw new ObjectDisposedException(nameof(EventModule));
+        }
+
+        private interface IEventBridge
+        {
+            void Clear();
+        }
+        
+        private sealed class EventBridge<T> : IEventBridge where T : IGameEvent
+        {
+            public static EventBridge<T> Current { get; private set; }
+
+            public EventChannel<T> Channel { get; }
+
+            private EventBridge()
+            {
+                Channel = new EventChannel<T>();
+            }
+            
+            public static EventBridge<T> GetOrCreate(EventModule owner)
+            {
+                if (Current != null)
+                    return Current;
+
+                var bridge = new EventBridge<T>();
+
+                // 先纳入实例生命周期，成功后再发布静态入口。
+                owner._eventBridges.Add(bridge);
+                Current = bridge;
+                return bridge;
+            }
+
+            public void Clear()
+            {
+                try
+                {
+                    Channel.Clear();
+                }
+                finally
+                {
+                    if (ReferenceEquals(Current, this))
+                        Current = null;
+                }
+            }
         }
     }
 }

@@ -5,17 +5,9 @@ using UnityEngine;
 namespace BaseFramework.EventBus
 {
     /// <summary>
-    /// 为 EventModule 提供不依赖事件具体类型的统一清理入口。
-    /// </summary>
-    internal interface IEventChannel
-    {
-        void Clear();
-    }
-
-    /// <summary>
     /// 保存单一事件类型的订阅关系，并保证同步嵌套派发期间订阅视图稳定。
     /// </summary>
-    internal sealed class EventChannel<T> : IEventChannel where T : IGameEvent
+    internal sealed class EventChannel<T> where T : IGameEvent
     {
         private readonly List<EventCallback<T>> _subscribers = new();
         // 派发期间不直接修改订阅者列表，避免索引错位以及每次派发创建快照数组。
