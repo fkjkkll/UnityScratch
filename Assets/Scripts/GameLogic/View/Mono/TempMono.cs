@@ -1,3 +1,5 @@
+using BaseFramework.Pooling;
+using BaseFramework.Pooling.YooAsset;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using YooAsset;
@@ -67,6 +69,8 @@ public class TempMono : MonoBehaviour
         }
 
         _packageInitialized = true;
+        
+        YooPrefabPool.RegisterPackage(_package);
     }
 
     void Update()
@@ -79,23 +83,15 @@ public class TempMono : MonoBehaviour
 
     private async UniTask ShowVfx()
     {
-        if (_packageInitialized == false)
+        if (!_packageInitialized)
             return;
+        
+        var key = new PrefabPoolKey(PackageName, AssetAddress);
+        using var instance = await YooPrefabPool.SpawnAsync(
+            key,
+            SpawnOptions.Default
+        );
 
-        if (_handler == null)
-        {
-            _handler = _package.LoadAssetAsync<GameObject>(AssetAddress);
-            await _handler.ToUniTask();
-            if (!_handler.IsValid)
-                return;
-            var prefab = _handler.GetAssetObject<GameObject>();
-            _gameObject = GameObject.Instantiate(prefab);
-        }
-
-        if (_gameObject == null)
-            return;
-        _gameObject.SetActive(false);
-        await UniTask.NextFrame();
-        _gameObject.SetActive(true);
+        await UniTask.WaitForSeconds(2f);
     }
 }

@@ -485,8 +485,7 @@ namespace BaseFramework.Pooling.YooAsset
             {
                 // 世代号阻止上一次 Spawn 遗留的 PooledGameObject 副本归还当前实例。
                 Generation = unchecked(Generation + 1);
-                if (Generation == 0)
-                    Generation = 1;
+                if (Generation == 0) Generation = 1;
                 IsRented = true;
             }
 

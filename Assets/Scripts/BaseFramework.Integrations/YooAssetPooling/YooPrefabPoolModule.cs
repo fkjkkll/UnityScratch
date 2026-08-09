@@ -147,7 +147,8 @@ namespace BaseFramework.Pooling.YooAsset
 
             var root = new GameObject("[BaseFramework Pool Root]")
             {
-                hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave,
+                // hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave,
+                hideFlags = HideFlags.DontSave,
             };
             if (Application.isPlaying)
                 // 只有空闲对象位于该场景；Spawn 后实例会进入调用方指定的父节点或活动场景。

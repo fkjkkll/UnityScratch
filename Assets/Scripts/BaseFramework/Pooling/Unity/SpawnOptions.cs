@@ -31,6 +31,6 @@ namespace BaseFramework.Pooling
         }
 
         /// <summary>零位置、单位旋转且不指定父节点和场景的默认参数。</summary>
-        public static SpawnOptions Default => new SpawnOptions(Vector3.zero, Quaternion.identity);
+        public static SpawnOptions Default => new(Vector3.zero, Quaternion.identity);
     }
 }
