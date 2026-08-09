@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BaseFramework.Module;
+using BaseFramework.Pooling;
 using BaseFramework.System;
 
 namespace BaseFramework.EventBus
@@ -99,7 +100,20 @@ namespace BaseFramework.EventBus
             }
 
             // 入队时保存强类型频道，出队时无需再次查询字典或恢复泛型类型。
-            queue.Enqueue(new DeferredEventDispatch<T>(EventBridge<T>.GetOrCreate(this).Channel, eventData));
+            var lease = RentDeferredDispatch<T>();
+            var dispatch = lease.Value;
+            try
+            {
+                // 入队时保存强类型通道，出队时无需反射或再次查找事件类型。
+                dispatch.Initialize(EventBridge<T>.GetOrCreate(this).Channel, eventData, lease);
+                queue.Enqueue(dispatch);
+            }
+            catch
+            {
+                // Queue 扩容或初始化失败时，立即归还已经租出的包装器。
+                dispatch.Release();
+                throw;
+            }
         }
 
         // 显式实现生命周期接口，避免业务代码直接驱动或释放 EventModule 实例。
@@ -129,12 +143,33 @@ namespace BaseFramework.EventBus
                 return;
 
             _isDisposed = true;
-            _updateDispatchQueue.Clear();
-            _lateUpdateDispatchQueue.Clear();
+            ReleaseQueue(_updateDispatchQueue);
+            ReleaseQueue(_lateUpdateDispatchQueue);
 
             foreach (var eventBridge in _eventBridges)
                 eventBridge.Clear();
             _eventBridges.Clear();
+        }
+
+        private static void ReleaseQueue(Queue<IDeferredEventDispatch> queue)
+        {
+            while (queue.Count > 0)
+                queue.Dequeue().Release();
+        }
+
+        private static PoolLease<DeferredEventDispatch<T>> RentDeferredDispatch<T>() where T : IGameEvent
+        {
+            // 每个事件类型拥有独立的包装器池；判断当前是否存在本类型的池子可兼容无 Domain Reload 的多次播放会话
+            if (!Pool.Exists<DeferredEventDispatch<T>>())
+            {
+                Pool.Configure(new ObjectPoolOptions<DeferredEventDispatch<T>>(
+                    new DelegatePoolPolicy<DeferredEventDispatch<T>>(
+                        create: () => new DeferredEventDispatch<T>(),
+                        onReturn: dispatch => dispatch.Reset(),
+                        destroy: dispatch => dispatch.Reset())));
+            }
+
+            return Pool.Rent<DeferredEventDispatch<T>>();
         }
 
         private void EnsureNotDisposed()

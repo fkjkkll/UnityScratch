@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using BaseFramework.EventBus;
 using BaseFramework.Module;
+using BaseFramework.Pooling;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -167,6 +168,50 @@ namespace BaseFramework.Tests
 
             ModuleRepository.LateUpdate();
             CollectionAssert.AreEqual(new[] { 2, 1 }, received);
+        }
+
+        [Test]
+        public void DeferredDispatch_ReusesPooledWrapper()
+        {
+            EventModule.Subscribe<FirstEvent>(_ => { });
+
+            EventModule.FireDeferred(new FirstEvent(1), EventDispatchPhase.Update);
+            Assert.That(Pool.TryGetSnapshot<DeferredEventDispatch<FirstEvent>>(out var firstSnapshot), Is.True);
+            Assert.That(firstSnapshot.ActiveCount, Is.EqualTo(1));
+            var created = firstSnapshot.TotalCreated;
+
+            ModuleRepository.Update();
+            Assert.That(Pool.TryGetSnapshot<DeferredEventDispatch<FirstEvent>>(out var returnedSnapshot), Is.True);
+            Assert.That(returnedSnapshot.ActiveCount, Is.Zero);
+            Assert.That(returnedSnapshot.IdleCount, Is.EqualTo(1));
+
+            EventModule.FireDeferred(new FirstEvent(2), EventDispatchPhase.Update);
+            ModuleRepository.Update();
+
+            Assert.That(Pool.TryGetSnapshot<DeferredEventDispatch<FirstEvent>>(out var reusedSnapshot), Is.True);
+            Assert.That(reusedSnapshot.TotalCreated, Is.EqualTo(created));
+            Assert.That(reusedSnapshot.ActiveCount, Is.Zero);
+        }
+
+        [Test]
+        public void PoolExists_DoesNotCreatePool()
+        {
+            Assert.That(Pool.Exists<DeferredEventDispatch<FirstEvent>>(), Is.False);
+            Assert.That(ModuleRepository.TryGet<PoolModule>(out _), Is.False);
+        }
+
+        [Test]
+        public void Shutdown_ReleasesUndispatchedWrappers()
+        {
+            EventModule.Subscribe<FirstEvent>(_ => Assert.Fail("Deferred event should not dispatch after shutdown."));
+            EventModule.FireDeferred(new FirstEvent(1), EventDispatchPhase.Update);
+
+            Assert.That(Pool.TryGetSnapshot<DeferredEventDispatch<FirstEvent>>(out var beforeShutdown), Is.True);
+            Assert.That(beforeShutdown.ActiveCount, Is.EqualTo(1));
+
+            Assert.DoesNotThrow(() => ModuleRepository.Shutdown());
+            Assert.That(ModuleRepository.TryGet<EventModule>(out _), Is.False);
+            Assert.That(Pool.Exists<DeferredEventDispatch<FirstEvent>>(), Is.False);
         }
 
         [Test]
