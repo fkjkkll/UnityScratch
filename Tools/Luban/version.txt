@@ -1,0 +1,7 @@
+Luban 5.2.0
+Release: https://github.com/focus-creative-games/luban/releases/tag/v5.2.0
+Asset: Luban.7z (1,689,958 bytes)
+SHA256: 7C03DE9736C52BC5603B6E6ABEDB06C5BFAE839BDCBAC6710867A343E0096B95
+Git Commit: 34289b18d12bdc49a8f036334deeee19a593b2c5
+Downloaded: 2026-12-13
+Note: Defines/builtin.xml 复制自 luban_examples/MiniTemplate/Defines/builtin.xml

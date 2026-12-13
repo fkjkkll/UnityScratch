@@ -85,6 +85,22 @@ namespace BaseFramework.Module
         }
 
         /// <summary>
+        /// 获取已注册的模块；未注册或仓库已关闭时抛出异常。供各模块的静态访问入口使用，
+        /// 避免业务代码反复书写 <see cref="TryGet{T}(out T)"/>。
+        /// </summary>
+        /// <exception cref="InvalidOperationException">模块未注册，或仓库已关闭。</exception>
+        public static T Require<T>() where T : class, IModule, new()
+        {
+            if (TryGet<T>(out var module))
+                return module;
+
+            if (HasShutdownStarted)
+                throw new InvalidOperationException($"Module {typeof(T).FullName} is unavailable because the module repository has been shut down.");
+
+            throw new InvalidOperationException($"Module {typeof(T).FullName} is not registered. 请确认启动流程已经注册该模块。");
+        }
+
+        /// <summary>
         /// 激活上一阶段新注册的模块，并按注册顺序执行 Update。
         /// </summary>
         public static void Update()

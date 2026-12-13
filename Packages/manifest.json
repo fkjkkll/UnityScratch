@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.code-philosophy.luban": "file:../LocalPackages/Luban",
     "com.cysharp.unitask": "file:../LocalPackages/UniTask/src/UniTask/Assets/Plugins/UniTask",
     "com.github-glitchenzo.nugetforunity": "https://github.com/GlitchEnzo/NuGetForUnity.git?path=/src/NuGetForUnity",
     "com.tuyoogame.yooasset": "file:../LocalPackages/YooAsset/Assets/YooAsset",

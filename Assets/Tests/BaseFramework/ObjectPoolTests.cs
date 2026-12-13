@@ -236,11 +236,12 @@ namespace BaseFramework.Pooling.Tests
 
         private static ObjectPoolOptions<SampleObject> CreateOptions()
         {
+            // 独立池测试需要按需创建（Create），再由 MaxActive 制造耗尽；Reject 语义要求先 Prewarm。
             var capacity = new PoolCapacityOptions()
             {
                 MaxRetained = 1,
                 MaxActive = 1,
-                OverflowBehavior = PoolOverflowBehavior.Reject,
+                OverflowBehavior = PoolOverflowBehavior.Create,
                 CollectionCheck = true,
             };
             return new ObjectPoolOptions<SampleObject>(

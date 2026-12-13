@@ -1,0 +1,19 @@
+{
+    "name": "GameConfig",
+    "rootNamespace": "GameConfig",
+    "references": [
+        "BaseFramework",
+        "Luban.Runtime",
+        "UniTask",
+        "YooAsset"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

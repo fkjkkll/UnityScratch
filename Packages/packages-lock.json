@@ -1,9 +1,21 @@
 {
   "dependencies": {
+    "com.code-philosophy.luban": {
+      "version": "file:../LocalPackages/Luban",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.cysharp.unitask": {
       "version": "file:../LocalPackages/UniTask/src/UniTask/Assets/Plugins/UniTask",
       "depth": 0,
       "source": "local",
+      "dependencies": {}
+    },
+    "com.dsh.unity-bridge": {
+      "version": "file:com.dsh.unity-bridge",
+      "depth": 0,
+      "source": "embedded",
       "dependencies": {}
     },
     "com.github-glitchenzo.nugetforunity": {
